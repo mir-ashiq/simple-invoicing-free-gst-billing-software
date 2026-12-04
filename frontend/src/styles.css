@@ -10786,7 +10786,7 @@ a.ledger-chip:focus-visible {
 
 .composer-line .line-item__gst {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 400;
 }
 
@@ -10885,7 +10885,6 @@ a.ledger-chip:focus-visible {
     font-size: 0.85rem;
   }
 
-  .composer-line .line-item__gst,
   .composer-line .line-item__amount {
     display: grid;
     grid-template-rows: 1fr auto;
@@ -10894,11 +10893,24 @@ a.ledger-chip:focus-visible {
     align-self: stretch;
   }
 
-  .composer-line .line-item__gst { grid-column: 5; color: inherit; font-size: 0.95rem; text-align: left; }
+  /* The rate is one plain muted line, not a third input column: no bold column
+     label above it, so the header row says Qty, Price and Amount only (#1372). */
+  .composer-line .line-item__gst {
+    grid-column: 5;
+    display: flex;
+    align-self: end;
+    gap: 4px;
+    min-height: 38px;
+    align-items: center;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+    text-align: left;
+  }
+
   .composer-line .line-item__amount { grid-column: 6; }
   .composer-line .line-item__amount > strong { font-size: 1rem; }
 
-  .composer-line .line-item__gst > .line-item__label,
   .composer-line .line-item__amount > .line-item__label {
     position: static;
     width: auto;
@@ -10914,7 +10926,6 @@ a.ledger-chip:focus-visible {
   }
 
   /* Level with the inputs beside them (38px; 44px on a touch-sized screen). */
-  .composer-line .line-item__gst > span:last-child,
   .composer-line .line-item__amount > strong {
     display: flex;
     align-items: center;

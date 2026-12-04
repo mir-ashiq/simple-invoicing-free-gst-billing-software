@@ -89,7 +89,7 @@ import {
   initialLineDetails,
   keepLineDetailsOpen as keptLineDetailsOpen,
   lineDetailsOpen,
-  lineGstRate,
+  lineGstLabel,
   lineHasDetails,
   moreOptionsSummary,
   placeOfSupplyMode,
@@ -2899,9 +2899,11 @@ export default function InvoicesPage() {
                             line and in the totals (#1214). "GST 5%" over the amount on a
                             phone, a GST and an Amount column wider (#1219). */}
                         <div className="line-item__price">
-                          <span className="line-item__gst">
-                            <span className="line-item__label">GST</span> <span>{lineGstRate(gstRate)}</span>
-                          </span>
+                          {/* The rate comes from the picked item, so it is said only once one is
+                              picked (#1372); an unpicked line has no rate to show. */}
+                          {selectedProduct ? (
+                            <span className="line-item__gst">{lineGstLabel(gstRate)}</span>
+                          ) : null}
                           <span className="line-item__amount">
                             <span className="line-item__label">Amount</span> <strong>{formatCurrency(lineTotal, activeCurrencyCode)}</strong>
                           </span>
