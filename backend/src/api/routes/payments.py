@@ -289,6 +289,19 @@ def update_payment(
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
 
+    # A numbered receipt or payment cannot become an opening balance, and the
+    # reverse: the voucher would keep its PAY-... number, which an opening
+    # balance never has, and the ledger would swing instead of the edit, so a
+    # customer appears to owe the money they paid (#1363). The edit dialog only
+    # offers Receipt and Payment; this is API only.
+    if payload.voucher_type != payment.voucher_type and (
+        payload.voucher_type == "opening_balance" or payment.voucher_type == "opening_balance"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="A receipt or payment cannot become an opening balance, and the reverse",
+        )
+
     next_ledger_id = payment.ledger_id
     _ensure_single_opening_balance(
         db,
