@@ -1,5 +1,6 @@
 """Helper functions for PDF template building."""
 
+import re
 from dataclasses import dataclass
 from html import escape
 from decimal import Decimal, ROUND_HALF_UP
@@ -17,6 +18,47 @@ from src.services.invoice_discounts import (
     takes_discount_before_tax,
 )
 from src.services.pdf_paper import page_css
+
+# A typed list marker at the start of a term ("1.", "10.", "1)", "(1)", "i.",
+# "iv)", "(i)", a Devanagari digit with "." or ")", or a single "-", "*", "*",
+# "—" or "-"): 1-3 digits or a roman numeral, closed by ")" only when opened,
+# and counted only when a space or tab follows it, so "1.5 kg free" or "-5% off"
+# stays as typed (#1320).
+_TERMS_MARKER = re.compile(
+    r"^(?:\(?(?:[0-9]{1,3}|[\u0966-\u096f]{1,3}|[ivxlcdm]{1,4})[.)]\)?|[-\u2022*\u2013])[ \t]"
+)
+
+
+def strip_term_marker(term: str) -> str:
+    """One typed list marker off the start of `term`, keeping everything else (#1320)."""
+    match = _TERMS_MARKER.match(term)
+    return term[match.end():].strip() if match else term
+
+
+def terms_lines(snapshot: str | None) -> list[str]:
+    """The lines to print for a company_terms_text snapshot (#1320).
+
+    The snapshot stores each term as "<serial>. <content>" (document_totals.py),
+    and the owner may have typed their own list marker into the content, so a
+    bill used to print "1. 1. Goods once sold...". Each line keeps its serial and
+    loses one typed marker from the content; blank lines are skipped, and a term
+    that is only a marker is skipped. Working on the saved text means bills made
+    earlier are fixed too, with no data change.
+    """
+    lines = []
+    for line in (snapshot or "").split("\n"):
+        line = line.strip()
+        if not line:
+            continue
+        # "<serial>. " (the snapshot always writes it; a line without it is left alone).
+        match = re.match(r"^(\d{1,4}\.)([ \t]+)(.*)$", line)
+        if not match:
+            lines.append(line)
+            continue
+        content = strip_term_marker(match.group(3).strip())
+        if content:
+            lines.append(f"{match.group(1)} {content}")
+    return lines
 
 
 def _money(value: Decimal) -> Decimal:

@@ -10,6 +10,7 @@ from src.services.gst_tax_service import invoice_is_interstate
 
 from .builders import (
     _address_html,
+    terms_lines,
     _build_invoice_discount_html,
     _build_item_discount_html,
     _build_taxable_html,
@@ -268,8 +269,10 @@ def _build_invoice_html(invoice: Invoice, products: list[Product], invoice_bank_
     # plain div rendering instead of <ol> to avoid dual numbering.
     terms_html = ""
     if invoice.company_terms_text:
-        terms_lines = invoice.company_terms_text.split("\n")
-        terms_items = "\n".join(f"<div class=\"invoice-sheet__terms-item\">{_e(line)}</div>" for line in terms_lines if line.strip())
+        terms_items = "\n".join(
+            f"<div class=\"invoice-sheet__terms-item\">{_e(line)}</div>"
+            for line in terms_lines(invoice.company_terms_text)
+        )
         if terms_items:
             terms_html = f"""
   <section class="invoice-sheet__terms">

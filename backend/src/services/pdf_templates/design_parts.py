@@ -451,7 +451,8 @@ def multiline_html(text: str | None) -> str:
 
 
 def terms_lines(invoice: Invoice) -> list[str]:
-    return [line for line in (invoice.company_terms_text or "").split("\n") if line.strip()]
+    from src.services.pdf_templates.builders import terms_lines as _terms_lines
+    return _terms_lines(invoice.company_terms_text)
 
 
 def source_challan_text(invoice: Invoice) -> str:
