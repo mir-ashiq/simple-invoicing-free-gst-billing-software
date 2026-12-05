@@ -651,7 +651,7 @@ def create_credit_note(
         # per product first and judge the whole return against the stock it
         # starts from (#1368); the per-line check below still stands as defense.
         pending: dict[int, Decimal] = {}
-        product_names: dict[int, str | None] = {}
+        products: dict[int, Product] = {}
         for cn_item, item_data in zip(payload.items, built_items):
             invoice_item = invoice_item_map[item_data["invoice_item_id"]]
             product_query = db.query(Product).filter(Product.id == item_data["product_id"])
@@ -660,7 +660,8 @@ def create_credit_note(
             product = product_query.first()
             if not product:
                 raise HTTPException(status_code=404, detail=f"Product {item_data['product_id']} not found")
-            product_names[item_data["product_id"]] = product.name
+            # The main loop below reuses the product, so each line loads it once.
+            products[item_data["product_id"]] = product
             if not InventoryManager.line_moved_stock(invoice_item, product):
                 continue
             pending[item_data["product_id"]] = pending.get(item_data["product_id"], Decimal("0")) - InventoryManager.effect_for_voucher_type(item_data["quantity"], source_voucher_type)
@@ -679,20 +680,16 @@ def create_credit_note(
                 detail=shortfall_detail(
                     "return",
                     cn.credit_note_number or f"#{cn.id}",
-                    product_names.get(product_id),
+                    products[product_id].name if products[product_id] else None,
                     on_hand,
                     -delta,
                     f"returning stock to the supplier on credit note {cn.id}",
                 ),
             )
-        # built_items is appended one-per-payload item, in order.
+        # built_items is appended one-per-payload item, in order. The products
+        # were already loaded (and stock-checked per product) above.
         for cn_item, item_data in zip(payload.items, built_items):
-            product_query = db.query(Product).filter(Product.id == item_data["product_id"])
-            if company_id is not None:
-                product_query = product_query.filter(company_scope(Product.company_id, company_id))
-            product = product_query.first()
-            if not product:
-                raise HTTPException(status_code=404, detail=f"Product {item_data['product_id']} not found")
+            product = products[item_data["product_id"]]
 
             codes = SerialManager.normalize_codes(cn_item.serial_numbers)
             invoice_item = invoice_item_map[item_data["invoice_item_id"]]
