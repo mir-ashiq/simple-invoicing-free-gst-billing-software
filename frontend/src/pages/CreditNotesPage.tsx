@@ -88,6 +88,9 @@ export default function CreditNotesPage() {
   const [lineTouched, setLineTouched] = useState<Record<string, boolean>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [discountAmounts, setDiscountAmounts] = useState<Record<string, string>>({});
+  // The note date is required and cannot be in the future (#1089); the form is
+  // noValidate, so both are checked on submit and shown under the field.
+  const [dateError, setDateError] = useState<string | null>(null);
 
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
   const [loadingCreditNotes, setLoadingCreditNotes] = useState(true);
@@ -465,9 +468,9 @@ export default function CreditNotesPage() {
   const lineError = useCallback((line: (typeof selectedLineItems)[number]): string | null => {
     if (creditNoteType === 'discount') {
       const billed = billedLineTotals.get(line.quantityKey) ?? line.item.line_total;
-      return creditLineError('discount', Number(discountAmounts[line.quantityKey] || 0), billed, (n) => formatCurrency(n, currencyCode));
+      return creditLineError('discount', discountAmounts[line.quantityKey] ?? '', billed, (n) => formatCurrency(n, currencyCode), { maxDecimals: 2 });
     }
-    return creditLineError('quantity', Number(quantities[line.quantityKey] || 0), line.item.quantity);
+    return creditLineError('quantity', quantities[line.quantityKey] ?? '', line.item.quantity, String, line.wholeQuantity ? { whole: true } : { maxDecimals: 3 });
   }, [billedLineTotals, creditNoteType, currencyCode, discountAmounts, quantities]);
 
   const previewTotal = useMemo(() => {
@@ -495,7 +498,7 @@ export default function CreditNotesPage() {
         item: line.item,
         quantity: Number(quantities[line.quantityKey] || 0),
       })));
-  }, [creditNoteType, discountAmounts, quantities, selectedLineItems]);
+  }, [creditNoteType, discountAmounts, lineError, quantities, selectedLineItems]);
 
   const discountPreviewSplit = useMemo(() => {
     if (creditNoteType !== 'discount') {
@@ -505,6 +508,11 @@ export default function CreditNotesPage() {
     return selectedLineItems.reduce((acc, line) => {
       const discount = Number(discountAmounts[line.quantityKey] || 0);
       if (!Number.isFinite(discount) || discount <= 0) {
+        return acc;
+      }
+      // An invalid line (over its billed amount, or the wrong shape) is not
+      // counted either, so the split agrees with the header total (#1089).
+      if (lineError(line)) {
         return acc;
       }
 
@@ -517,7 +525,17 @@ export default function CreditNotesPage() {
         tax: roundMoney(acc.tax + tax),
       };
     }, { taxable: 0, tax: 0 });
-  }, [creditNoteType, discountAmounts, selectedLineItems]);
+  }, [creditNoteType, discountAmounts, lineError, selectedLineItems]);
+
+  // Clearing the typed amounts also clears their error state, so the next
+  // note starts clean and errors show on blur or submit, not while typing
+  // (#1089).
+  const resetLineAmounts = useCallback(() => {
+    setQuantities({});
+    setDiscountAmounts({});
+    setLineTouched({});
+    setSubmitAttempted(false);
+  }, []);
 
   // Nothing is filed for an inward note, so its date moves no return.
   const backdatedWarning = direction === 'outward' ? backdatedNoteWarning(creditNoteDate, today) : null;
@@ -536,8 +554,7 @@ export default function CreditNotesPage() {
     /* Escape, or the same name typed back: the invoices and amounts chosen for that customer stay. */
     if (back) return;
     setSelectedInvoiceIds([]);
-    setQuantities({});
-    setDiscountAmounts({});
+    resetLineAmounts();
     setReason('');
   }
 
@@ -552,6 +569,13 @@ export default function CreditNotesPage() {
           return next;
         });
         setDiscountAmounts((existing) => {
+          const next = { ...existing };
+          Object.keys(next)
+            .filter((key) => key.startsWith(`${invoiceId}:`))
+            .forEach((key) => delete next[key]);
+          return next;
+        });
+        setLineTouched((existing) => {
           const next = { ...existing };
           Object.keys(next)
             .filter((key) => key.startsWith(`${invoiceId}:`))
@@ -595,6 +619,18 @@ export default function CreditNotesPage() {
       setError("Enter the number and date on the supplier's credit note.");
       return;
     }
+    // The date field's `required` and `max` are documentation now that the
+    // form is noValidate, so both are checked here (#1089).
+    if (creditNoteDateChoice === '') {
+      setDateError('Enter a date.');
+      document.getElementById('credit-note-date')?.focus();
+      return;
+    }
+    if (creditNoteDateChoice !== null && creditNoteDateChoice > today) {
+      setDateError("Date can't be in the future.");
+      document.getElementById('credit-note-date')?.focus();
+      return;
+    }
 
     const payload: CreditNoteCreate = {
       ledger_id: Number(selectedLedgerId),
@@ -621,8 +657,7 @@ export default function CreditNotesPage() {
       );
       setReason('');
       setSelectedInvoiceIds([]);
-      setQuantities({});
-      setDiscountAmounts({});
+      resetLineAmounts();
       setSupplierNoteNumber('');
       setSupplierNoteDate('');
       setCreditNoteDateChoice(null);
@@ -848,8 +883,7 @@ export default function CreditNotesPage() {
                     onChange={(event) => {
                       setDirection(event.target.value as CreditNoteDirection);
                       setSelectedInvoiceIds([]);
-                      setQuantities({});
-                      setDiscountAmounts({});
+                      resetLineAmounts();
                       setSupplierNoteNumber('');
                       setSupplierNoteDate('');
                     }}
@@ -877,8 +911,7 @@ export default function CreditNotesPage() {
                     onChange={(event) => {
                       const nextType = event.target.value as 'return' | 'discount';
                       setCreditNoteType(nextType);
-                      setQuantities({});
-                      setDiscountAmounts({});
+                      resetLineAmounts();
                     }}
                   >
                     {Object.entries(createCreditNoteTypeLabels).map(([value, label]) => (
@@ -895,10 +928,16 @@ export default function CreditNotesPage() {
                     required
                     max={today}
                     value={creditNoteDate}
-                    onChange={(event) => setCreditNoteDateChoice(nextCreditNoteDateChoice(event.target.value, today))}
+                    aria-invalid={dateError ? 'true' : undefined}
+                    aria-describedby={dateError ? 'credit-note-date-error' : undefined}
+                    onChange={(event) => {
+                      setDateError(null);
+                      setCreditNoteDateChoice(nextCreditNoteDateChoice(event.target.value, today));
+                    }}
                   />
                 </label>
               </div>
+              {dateError ? <p className="field-error" id="credit-note-date-error" role="alert" style={{ margin: 0 }}>{dateError}</p> : null}
               {backdatedWarning ? <p className="field-warning" role="alert">{backdatedWarning}</p> : null}
 
               {direction === 'inward' ? (
@@ -1054,7 +1093,7 @@ export default function CreditNotesPage() {
                         <div className="credit-line__total">
                           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>Line total</p>
                           <strong>{formatCurrency(billedLineTotal, line.invoice.company_currency_code || currencyCode)}</strong>
-                          {creditNoteType === 'discount' && discountAmount > 0 ? (
+                          {creditNoteType === 'discount' && discountAmount > 0 && !error ? (
                             <p style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                               Split {formatCurrency(taxableSplit, line.invoice.company_currency_code || currencyCode)} + {formatCurrency(taxSplit, line.invoice.company_currency_code || currencyCode)}
                             </p>
@@ -1116,8 +1155,7 @@ export default function CreditNotesPage() {
                   className="button button--secondary"
                   onClick={() => {
                     setSelectedInvoiceIds([]);
-                    setQuantities({});
-                    setDiscountAmounts({});
+                    resetLineAmounts();
                     setReason('');
                     setCreditNoteType('return');
                     setDirection('outward');

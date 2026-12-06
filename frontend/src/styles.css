@@ -11090,6 +11090,8 @@ a.ledger-chip:focus-visible {
 
 .credit-line__error {
   grid-column: 1 / -1;
+  /* The row's grid gap is the spacing; the browser's 1em <p> margins doubled it. */
+  margin: 0;
 }
 
 @media (max-width: 720px) {
