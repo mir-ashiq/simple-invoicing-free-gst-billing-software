@@ -10948,6 +10948,20 @@ a.ledger-chip:focus-visible {
   .composer-line > .composer-line__product { grid-column: 2; grid-row: 1; }
   .composer-line > .composer-line__qty { grid-column: 3; grid-row: 1; margin-top: 0; }
   .composer-line > .composer-line__price { grid-column: 4; grid-row: 1; margin-top: 0; }
+
+  /* While the no-match block is in the flow the item cell is taller than the
+     rest; the cells beside it stay level with the item input, not with the
+     taller cell (#1404). Only with the block shown: on a normal line the
+     cells fill the row as before, and the row's number stays at the top as in
+     the mockup. */
+  .composer-line:has(.combobox__no-match) > .composer-line__number,
+  .composer-line:has(.combobox__no-match) > .composer-line__qty,
+  .composer-line:has(.combobox__no-match) > .composer-line__price,
+  .composer-line:has(.combobox__no-match) .line-item__amount,
+  .composer-line:has(.combobox__no-match) .line-item__gst,
+  .composer-line:has(.combobox__no-match) .line-item__footer > .button--icon {
+    align-self: start;
+  }
   .composer-line > .line-item__error--product { grid-column: 2; grid-row: 2; }
   .composer-line > .line-item__error--quantity { grid-column: 3; grid-row: 2; }
   .composer-line > .line-item__error--price { grid-column: 4 / -1; grid-row: 2; }
@@ -11052,17 +11066,6 @@ a.ledger-chip:focus-visible {
 
 @media (max-width: 767px) {
   /* Title and "Saved invoices →" share one row; the subtitle goes (the "Next:" line says it). */
-  /* While the no-match block is in the flow, the item cell is taller than
-     the rest; the cells beside it stay level with the item input, not with
-     the taller cell (#1404). */
-  .composer-line > .composer-line__qty,
-  .composer-line > .composer-line__price,
-  .composer-line .line-item__amount,
-  .composer-line .line-item__gst,
-  .composer-line .line-item__footer > .button--icon {
-    align-self: start;
-  }
-
   .invoice-composer-page .page-hero > :first-child {
     display: flex;
     align-items: center;

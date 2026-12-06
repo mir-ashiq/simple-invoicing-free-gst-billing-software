@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import api from '../api/client';
 import type { Product } from '../types/api';
 import { focusLeftCombobox } from './comboboxFocus';
-import { createPressGate } from '../pages/invoices/afterPointerRelease';
+import { runAfterPress } from '../pages/invoices/afterPointerRelease';
 import ComboboxCreateRow from './ComboboxCreateRow';
 import { createOption, enterAction, filtersOnFocus, labelForValueChange, reachableRows } from './productComboboxCreate';
 import { isTypedOver, knownPick, matchTypedItem, productsContaining, typingDropsPick } from './typedItemMatch';
@@ -256,11 +256,13 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
   // and the click would land on empty space. Held until the click is done, the
   // control gets it. A keyboard move has no mousedown, so it closes at once.
   useEffect(() => {
-    const gate = createPressGate(document);
     function handleOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         latestRequest.current += 1;
-        gate.run('close', () => {
+        // The page gate, not one of this effect's own: the effect's gate is
+        // disposed (dropping the queued close) when `value`, `products` or
+        // `picked` changes mid-press.
+        runAfterPress(`combobox-outside-${id}`, () => {
           setOpen(false);
           setSearching(false);
           setServerResults(null);
@@ -270,11 +272,8 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
       }
     }
     document.addEventListener('mousedown', handleOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      gate.dispose();
-    };
-  }, [value, products, picked]);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [id, value, products, picked]);
 
   /* A box left with typed text (not a picked item's label) opens on the items
      that match it, not on every product (#1297, as #1252 for the customer box). */
@@ -313,10 +312,16 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
         // not affected, and the typed text is left as it is.
         if (!focusLeftCombobox(containerRef.current, e.relatedTarget)) return;
         latestRequest.current += 1;
-        setServerResults(null);
-        setOpen(false);
-        setSearching(false);
-        setActiveIndex(-1);
+        // A press on another control moves focus, so this fires mid-press at
+        // mousedown; closing now would move the control under the pointer and
+        // the click would land on empty space. Held until the click is done,
+        // like the outside close. Tab has no mousedown, so it closes at once.
+        runAfterPress(`combobox-blur-${id}`, () => {
+          setServerResults(null);
+          setOpen(false);
+          setSearching(false);
+          setActiveIndex(-1);
+        });
       }}
     >
       <input
@@ -402,6 +407,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
            controls down instead of covering them, and never hides a click
            target (#1404). A list with matches keeps floating as above. */
         <div
+          className="combobox__no-match"
           style={{
             position: 'static',
             marginTop: '4px',
