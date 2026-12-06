@@ -363,7 +363,7 @@ function TermsAndConditionsCard({ companyId }: { companyId: number }) {
           Add
         </button>
       </div>
-      <p className="field-hint" id="new-term-hint" style={{ marginTop: 0, marginBottom: '16px' }}>
+      <p className="field-hint" id="new-term-hint" style={{ marginTop: 0, marginBottom: '16px', fontSize: '0.82rem' }}>
         Type only the words. Numbers are added for you.
       </p>
 

@@ -13,6 +13,8 @@ describe('stripTermMarker (#1320)', () => {
     ['i. Goods once sold', 'Goods once sold'],
     ['iv. Goods once sold', 'Goods once sold'],
     ['iv) Goods once sold', 'Goods once sold'],
+    ['(i) Goods once sold', 'Goods once sold'],
+    ['\u09e7. Goods once sold', 'Goods once sold'],
     ['- Goods once sold', 'Goods once sold'],
     ['\u2022 Goods once sold', 'Goods once sold'],
     ['* Goods once sold', 'Goods once sold'],
@@ -30,6 +32,8 @@ describe('stripTermMarker (#1320)', () => {
     '2024. Goods once sold will not be taken back.',
     '18% p.a. interest on late payment.',
     'Goods once sold, no marker at all.',
+    // Hindi text with no marker keeps its start (#1320, acceptance 10).
+    '\u092e\u093e\u0932 \u090f\u0915 \u092c\u093e\u0930 \u092c\u093f\u0915\u093e, \u0935\u093e\u092a\u0938 \u0928\u0939\u0940\u0902',
     '1.',
     '-',
   ])('%s stays as typed', (input) => {
