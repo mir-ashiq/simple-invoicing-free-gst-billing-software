@@ -131,7 +131,9 @@ describe('DueInvoiceRow', () => {
       ledger: { phone_number: '+91 (0) 98765-43210' } as Invoice['ledger'],
     }));
     expect(html).toContain('href="https://wa.me/919876543210?text=');
-    expect(html).not.toContain('field-hint');
+    expect(html).toContain('WhatsApp number: +91 (0) 98765-43210');
+    expect(html).not.toContain('is not a number WhatsApp can use');
+    expect(html).not.toContain('Fix phone number');
   });
 
   test('without a phone: same button to wa.me/?text=, a hint and an Add phone number link', () => {
