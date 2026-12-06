@@ -164,9 +164,9 @@ sudo apt-get install -y libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 \
     libgdk-pixbuf-2.0-0 libffi-dev fonts-noto-core
 ```
 
-On macOS and Windows, follow [WeasyPrint's installation guide]
-(https://doc.courtbouillon.org/weasyprint/stable/first_steps.html) instead. On
-Windows, the easy route is usually WSL2 with Ubuntu, where the command above
+On macOS and Windows, follow
+[WeasyPrint's installation guide](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)
+instead. On Windows, the easy route is usually WSL2 with Ubuntu, where the command above
 applies.
 
 The tests under `tests/core` do not use PostgreSQL. A few service unit-test
