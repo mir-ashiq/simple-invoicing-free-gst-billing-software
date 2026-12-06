@@ -164,6 +164,9 @@ def _css(accent: str, tint: str, rule: str) -> str:
   .pay-qr__hint {{ font-size: 8px; color: #6b7280; line-height: 1.35; }}
   .terms {{ margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 8px; }}
   .terms .i {{ font-size: 9px; color: #4b5563; line-height: 1.6; overflow-wrap: anywhere; }}
+  /* The heading must not be the last thing on a page, with all the terms it
+     introduces on the next one (#1418). */
+  .terms--flow .eyebrow {{ break-after: avoid; page-break-after: avoid; }}
   .totals {{ background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 11px 14px; }}
   .totals .row {{ display: flex; justify-content: space-between; font-size: 9.5px; color: #4b5563; padding: 1.5px 0; }}
   .totals .row b {{ color: #1f2937; font-weight: 600; white-space: nowrap; margin-left: 8px; }}

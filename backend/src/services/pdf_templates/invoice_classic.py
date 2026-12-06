@@ -146,8 +146,8 @@ CLASSIC_CSS = """
   .decl h5 { font-size: 8.5px; text-decoration: underline; font-weight: 400; margin-bottom: 1px; }
   .decl .terms div { font-size: 8.5px; overflow-wrap: anywhere; }
   .decl .pay { margin-top: 7px; padding-top: 5px; border-top: 1px dashed #000000; }
-  .terms--flow { margin-top: 7px; }
-  .terms--flow h5 { font-size: 8.5px; text-decoration: underline; font-weight: 400; margin-bottom: 1px; }
+  .terms--flow { padding: 4px 7px 6px; border-top: 1px solid #000000; }
+  .terms--flow h5 { font-size: 8.5px; text-decoration: underline; font-weight: 400; margin-bottom: 1px; break-after: avoid; }
   .terms--flow div { font-size: 8.5px; overflow-wrap: anywhere; }
   .decl .pay h5 { margin-bottom: 2px; }
   .invoice-sheet__pay-panel { display: flex; align-items: flex-start; }
@@ -386,9 +386,9 @@ def build_classic_invoice_html(
     terms_flow_html = ""
     if terms_flow_after_signature(terms):
         terms_flow_html = (
-            '<h5>Declaration / Terms &amp; Conditions</h5><div class="terms terms--flow">'
+            '<div class="terms--flow"><h5>Declaration / Terms &amp; Conditions</h5><div>'
             + "".join(f"<div>{_e(line)}</div>" for line in terms)
-            + "</div>"
+            + "</div></div>"
         )
     terms_html = (
         '<h5>Declaration / Terms &amp; Conditions</h5><div class="terms">'
