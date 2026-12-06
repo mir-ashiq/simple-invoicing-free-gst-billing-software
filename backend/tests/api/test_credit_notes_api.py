@@ -1262,3 +1262,53 @@ def test_a_two_line_supplier_return_is_judged_as_one_return(client, db_session):
     assert "stock is only 1" not in detail
     db_session.expire_all()
     assert db_session.query(CreditNote).count() == 0
+
+
+def test_a_two_line_supplier_return_of_the_whole_stock_succeeds(client, db_session):
+    """The other side of the same judgement: with 5 on hand, returning the same
+    item 3 + 2 is one return of 5, so it succeeds once — one credit note saved,
+    both lines on it, and the stock emptied to 0."""
+    product_id = _create_product(client, f"SKU-{uuid4().hex[:8]}", "Widget", stock=0)
+    ledger_id = _create_ledger(client, f"Supplier {uuid4().hex[:8]}")
+
+    response = client.post("/api/invoices/", json={
+        "ledger_id": ledger_id,
+        "voucher_type": "purchase",
+        "items": [
+            {"product_id": product_id, "quantity": 3, "unit_price": 100},
+            {"product_id": product_id, "quantity": 2, "unit_price": 100},
+        ],
+    })
+    assert response.status_code == 200, response.text
+    bill = response.json()
+    # The purchase brought exactly the 5 that are on hand.
+    assert _stock(db_session, product_id) == 5
+
+    response = client.post("/api/credit-notes/", json={
+        "ledger_id": ledger_id,
+        "invoice_ids": [bill["id"]],
+        "credit_note_type": "return",
+        "direction": "inward",
+        "supplier_credit_note_number": "SUP/CN/79",
+        "supplier_credit_note_date": india_today().isoformat(),
+        "items": [
+            {
+                "invoice_id": bill["id"],
+                "invoice_item_id": bill["items"][0]["id"],
+                "quantity": 3,
+            },
+            {
+                "invoice_id": bill["id"],
+                "invoice_item_id": bill["items"][1]["id"],
+                "quantity": 2,
+            },
+        ],
+    })
+
+    # The create endpoint answers 201 Created, like every other note.
+    assert response.status_code == 201, response.text
+    db_session.expire_all()
+    notes = db_session.query(CreditNote).all()
+    assert len(notes) == 1
+    assert [item.quantity for item in notes[0].items] == [3, 2]
+    assert _stock(db_session, product_id) == 0
