@@ -96,12 +96,13 @@ test.describe('Invoices', () => {
 
     // No picking from the dropdown: the empty first line already holds it.
     const productInputId = (await page.locator('[id^="invoice-product-"]').first().getAttribute('id')) || 'invoice-product-1';
-    await expect(page.locator(`#${productInputId}`)).toHaveValue(`${productName} (${sku})`);
+    // The box shows the name only; the SKU moved to its hover title (#1285).
+    await expect(page.locator(`#${productInputId}`)).toHaveValue(productName);
     await expect(page.locator('[id^="invoice-price-"]').first()).toHaveValue('125');
 
     // It stays selectable the usual way too.
     await selectComboboxOption(page, productInputId, sku);
-    await expect(page.locator(`#${productInputId}`)).toHaveValue(`${productName} (${sku})`);
+    await expect(page.locator(`#${productInputId}`)).toHaveValue(productName);
   });
 
   test('updates stock from the invoice quick action modal', async ({ authedPage: page }) => {
