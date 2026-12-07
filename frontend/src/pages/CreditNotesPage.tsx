@@ -535,7 +535,9 @@ export default function CreditNotesPage() {
     setDiscountAmounts({});
     setLineTouched({});
     setSubmitAttempted(false);
-  }, []);
+    // The state setters are stable (useState), but the hooks lint rule wants
+    // them listed so the memoization is provably preserved.
+  }, [setQuantities, setDiscountAmounts, setLineTouched, setSubmitAttempted]);
 
   // Nothing is filed for an inward note, so its date moves no return.
   const backdatedWarning = direction === 'outward' ? backdatedNoteWarning(creditNoteDate, today) : null;
@@ -658,6 +660,8 @@ export default function CreditNotesPage() {
       setReason('');
       setSelectedInvoiceIds([]);
       resetLineAmounts();
+      // The date returns to today, so its inline error must go with it (#1089).
+      setDateError(null);
       setSupplierNoteNumber('');
       setSupplierNoteDate('');
       setCreditNoteDateChoice(null);
@@ -1161,6 +1165,8 @@ export default function CreditNotesPage() {
                     setDirection('outward');
                     setSupplierNoteNumber('');
                     setSupplierNoteDate('');
+                    // The date returns to today, so its inline error must go too (#1089).
+                    setDateError(null);
                     setCreditNoteDateChoice(null);
                   }}
                 >
