@@ -264,6 +264,48 @@ def test_purchase_update_keeps_bad_rate_with_warning(client, setup):
     assert "supplier's rate was kept" in result["warnings"][0]
 
 
+@pytest.fixture
+def no_autoflush(client, db_session):
+    """Serve requests from sessions configured like production's SessionLocal.
+
+    Production sessions run with autoflush=False (src/db/session.py); the test
+    sessions autoflush by default, which hid #1385: the purchase rate warning
+    is read from invoice.items while the lines are still pending.
+    """
+    from sqlalchemy.orm import sessionmaker
+
+    from src.db.session import get_db
+
+    factory = sessionmaker(bind=db_session.get_bind(), autoflush=False)
+
+    def override_get_db():
+        db = factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    overrides = client.app.dependency_overrides
+    previous = overrides[get_db]
+    overrides[get_db] = override_get_db
+    yield
+    overrides[get_db] = previous
+
+
+def test_purchase_create_keeps_bad_rate_with_warning_without_autoflush(client, setup, no_autoflush):
+    """A purchase created at an unsupported rate warns on the first response (#1385).
+
+    The PUT path already warned; on POST the pending line rows made
+    invoice.items read empty on a production-like (autoflush=False) session.
+    """
+    ledger, product = setup
+    payload = invoice_payload(ledger, product, voucher_type="purchase")
+    payload["items"][0]["gst_rate"] = 17.99
+    invoice = ok(client.post("/api/invoices/", json=payload))
+    assert invoice["items"][0]["gst_rate"] == 17.99
+    assert "supplier's rate was kept" in invoice["warnings"][0]
+
+
 @pytest.mark.parametrize("stored_type", [None, "percentage", "net"])
 @pytest.mark.parametrize("stored_value", [None, 0])
 @pytest.mark.parametrize("submitted_type", [None, "percentage", "net"])

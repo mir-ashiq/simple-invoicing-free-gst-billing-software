@@ -65,6 +65,13 @@ def create_invoice_record(
         active_financial_year_id=active_fy.id if active_fy else None,
     )
 
+    # The app's sessions run with autoflush=False (src/db/session.py), so the
+    # lines apply_payload just added are still pending when the warnings below
+    # read invoice.items: the lazy SELECT would run before the INSERTs and a
+    # purchase at an unsupported rate would carry no warning on create (#1385).
+    # Flushing also gives each line its id, which the warning names.
+    db.flush()
+
     warnings = InvoiceProcessor.purchase_gst_warnings(invoice, company)
     if active_fy and payload.invoice_date:
         if not (active_fy.start_date <= payload.invoice_date <= active_fy.end_date):
