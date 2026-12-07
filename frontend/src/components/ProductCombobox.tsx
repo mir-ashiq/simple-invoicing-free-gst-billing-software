@@ -5,7 +5,7 @@ import type { Product } from '../types/api';
 import { focusLeftCombobox } from './comboboxFocus';
 import { runAfterPress } from '../pages/invoices/afterPointerRelease';
 import ComboboxCreateRow from './ComboboxCreateRow';
-import { createOption, enterAction, filtersOnFocus, labelForValueChange, reachableRows } from './productComboboxCreate';
+import { createOption, enterAction, filtersOnFocus, labelForValueChange, productInputLabel, reachableRows } from './productComboboxCreate';
 import { isTypedOver, knownPick, matchTypedItem, productsContaining, typingDropsPick } from './typedItemMatch';
 
 type ProductComboboxProps = {
@@ -53,7 +53,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
   // The item last picked here. A pick from the server's search may be missing from `products` (#1374).
   const [picked, setPicked] = useState<Product | null>(null);
   const selectedProduct = knownPick(products, value, picked);
-  const [query, setQuery] = useState(selectedProduct ? `${selectedProduct.name} (${selectedProduct.sku})` : '');
+  const [query, setQuery] = useState(selectedProduct ? productInputLabel(selectedProduct) : '');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [searching, setSearching] = useState(false);
@@ -177,7 +177,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
     unpickedRef.current = null;
     setPicked(product);
     latestRequest.current += 1;
-    setQuery(`${product.name} (${product.sku})`);
+    setQuery(productInputLabel(product));
     setOpen(false);
     setActiveIndex(-1);
     setSearching(false);
@@ -221,7 +221,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
       setActiveIndex(-1);
       setSearching(false);
       setServerResults(null);
-      if (selectedProduct) { setQuery(`${selectedProduct.name} (${selectedProduct.sku})`); setTyped(false); }
+      if (selectedProduct) { setQuery(productInputLabel(selectedProduct)); setTyped(false); }
     }
   }
 
@@ -267,7 +267,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
           setSearching(false);
           setServerResults(null);
           const p = knownPick(products, value, picked);
-          if (p) { setQuery(`${p.name} (${p.sku})`); setTyped(false); }
+          if (p) { setQuery(productInputLabel(p)); setTyped(false); }
         });
       }
     }
@@ -278,7 +278,7 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
   /* A box left with typed text (not a picked item's label) opens on the items
      that match it, not on every product (#1297, as #1252 for the customer box). */
   function handleFocus() {
-    const filter = filtersOnFocus(query, selectedProduct ? `${selectedProduct.name} (${selectedProduct.sku})` : null);
+    const filter = filtersOnFocus(query, selectedProduct ? productInputLabel(selectedProduct) : null);
     setOpen(true);
     setSearching(filter);
     setTyped(false);
@@ -327,6 +327,8 @@ export default function ProductCombobox({ id, products, value, onChange, onQuery
       <input
         ref={inputRef}
         id={id}
+        // The SKU moved out of the box's text (#1285): a desktop hover still shows it.
+        title={selectedProduct ? `${selectedProduct.name} (${selectedProduct.sku})` : undefined}
         className={`input${showClear ? ' input--clearable' : ''}`}
         type="text"
         autoComplete="off"
