@@ -939,9 +939,9 @@ export default function CreditNotesPage() {
                       setCreditNoteDateChoice(nextCreditNoteDateChoice(event.target.value, today));
                     }}
                   />
+                  {dateError ? <p className="field-error" id="credit-note-date-error" role="alert" style={{ margin: 0 }}>{dateError}</p> : null}
                 </label>
               </div>
-              {dateError ? <p className="field-error" id="credit-note-date-error" role="alert" style={{ margin: 0 }}>{dateError}</p> : null}
               {backdatedWarning ? <p className="field-warning" role="alert">{backdatedWarning}</p> : null}
 
               {direction === 'inward' ? (
