@@ -280,7 +280,45 @@ def test_day_book_particulars_use_the_documents_own_numbers(client, db_session):
         igst_amount=0,
         total_amount=100,
     )
-    db_session.add(numbered)
+    # An old bill with no number at all, and an old payment without one: only
+    # these fall back to the database id, like the fix specifies (#1249).
+    unnumbered = Invoice(
+        invoice_number=None,
+        company_id=1,
+        ledger_id=1,
+        ledger_name="Acme Stores",
+        ledger_address="42 Market Road",
+        ledger_gst="29ABCDE1234F1ZW",
+        ledger_phone="9999999999",
+        company_name="Respawn Pvt Ltd",
+        company_address="1 Billing Street",
+        company_gst="29RESP1234N1Z1",
+        company_phone="9999999999",
+        company_email="accounts@example.com",
+        company_currency_code="INR",
+        voucher_type="sales",
+        status="active",
+        invoice_date=datetime(2026, 4, 6, 9, 0, 0),
+        created_by=1,
+        taxable_amount=50,
+        total_tax_amount=0,
+        cgst_amount=0,
+        sgst_amount=0,
+        igst_amount=0,
+        total_amount=50,
+    )
+    numberless_payment = Payment(
+        company_id=1,
+        ledger_id=1,
+        voucher_type="receipt",
+        amount=25,
+        date=datetime(2026, 4, 7, 11, 0, 0),
+        payment_number=None,
+        mode="bank",
+        created_by=1,
+        status="active",
+    )
+    db_session.add_all([numbered, unnumbered, numberless_payment])
     db_session.commit()
 
     response = client.get(
@@ -293,4 +331,7 @@ def test_day_book_particulars_use_the_documents_own_numbers(client, db_session):
     assert "Sales Invoice INV-2026-004" in particulars
     assert "Sales Invoice S-001" in particulars
     assert "Receipt RCPT-001 (bank)" in particulars
-    assert "Sales Invoice #117" not in particulars
+    # A numberless bill or payment falls back to the id, and only those do.
+    assert f"Sales Invoice #{unnumbered.id}" in particulars
+    assert f"Receipt #{numberless_payment.id} (bank)" in particulars
+    assert f"Sales Invoice #{numbered.id}" not in particulars
